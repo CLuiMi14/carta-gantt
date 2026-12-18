@@ -257,7 +257,7 @@ const defaultCfg=()=>({feriadosExtra:[],feriadosQuitados:[],tituloConTarea:false
 const S={view:'carta',cfg:defaultCfg(),resp:{},proj:{},tasks:{},store:'local',flash:'',calState:'?',
   ui:{cur:'',zoom:'sem',scale:1,crit:true,arrows:true,collapsed:{}},modal:null,draft:null,v:0,
   respForm:{nombre:'',tipo:'Equipo',org:''},bulk:{text:'',def:'Equipo',prev:null},filtResp:'',
-  semText:'',semMsg:'',backupText:'',backupMsg:'',confirmImport:false,installState:'unavailable',busyCal:'',confirmDel:false,hFilter:''};
+  semText:'',semMsg:'',icsMsg:'',backupText:'',backupMsg:'',confirmImport:false,installState:'unavailable',busyCal:'',confirmDel:false,hFilter:''};
 let dbCol=null,mcp=null,desktop=null,downloads=null,wq=Promise.resolve(),pending=0,lastSnap=null,stale=false,syncing=false,syncAgain=false;
 const $app=document.getElementById('app'),$modal=document.getElementById('modal');
 
@@ -446,6 +446,20 @@ function evTitle(t,p){
 function evInput(date,title){
   return {summary:title,description:'Fecha de término acordada en la Carta Gantt. El detalle está en esa app.',
     overrideReminders:[{method:'popup',minutes:900}],startTime:iso(date)+'T00:00:00',endTime:iso(date+1)+'T00:00:00',allDay:true};
+}
+
+/* ---------- Archivo .ics para Google Calendar (versión PWA) ---------- */
+const icsEsc=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+function buildICS(pids){
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z'),L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//LuiLab//Carta Gantt//ES','CALSCALE:GREGORIAN','METHOD:PUBLISH'];let n=0;
+  pids.forEach(pid=>{const p=S.proj[pid];if(!p||p.ejemplo)return;const C=ctx(pid);
+    C.flat.forEach(id=>{const t=C.byId[id],w=wantEvent(t,C,p);if(!w)return;n++;
+      const d=iso(w.date).replace(/-/g,''),d2=iso(w.date+1).replace(/-/g,'');
+      L.push('BEGIN:VEVENT','UID:'+id+'@cartagantt.luilab','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+d,'DTEND;VALUE=DATE:'+d2,
+        'SUMMARY:'+icsEsc(w.title),'DESCRIPTION:'+icsEsc('Fecha de término acordada en la Carta Gantt. Proyecto: '+p.nombre+'. Tarea: '+t.nombre),
+        'TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(w.title),'TRIGGER:-PT15H','END:VALARM','END:VEVENT')})});
+  L.push('END:VCALENDAR');
+  return {n,text:L.join('\r\n')+'\r\n'};
 }
 function findId(r){
   const walk=(v,d)=>{
@@ -757,13 +771,14 @@ function vAcuerdos(){
   '<p class="muted">Aquí están las tareas marcadas como <b>Acuerdo</b> y los <b>Hitos</b>. Su fecha de término va a Google Calendar (día completo) y se actualiza sola si la fecha cambia. Al marcarlas como hechas, el evento se borra; si las reabres, se vuelve a crear.</p>'+
   (S.busyCal?'<div class="alert">'+esc(S.busyCal)+'</div>':'')+
   (calPend?'<div class="alert amar"><span class="grow">'+calPend+' fecha(s) sin enviar. '+esc(calMsg(S.calState))+'</span></div>':'')+
-  '<div class="row"><button class="btn pri" data-act="sync"'+(p.ejemplo?' disabled':'')+'>Sincronizar ahora con Google Calendar</button></div>'+
+  (mcp?'<div class="row"><button class="btn pri" data-act="sync"'+(p.ejemplo?' disabled':'')+'>Sincronizar ahora con Google Calendar</button></div>':
+  '<div class="card" style="background:var(--bg2,#fff8ee)"><b>Google Calendar (archivo .ics)</b><p class="muted">Esta versión no se conecta sola a Google Calendar. Descarga el archivo .ics y ábrelo: en Google Calendar (computador) → Configuración → Importar y exportar → Importar. Al volver a importar con fechas cambiadas, los eventos se actualizan; los de tareas ya hechas hay que borrarlos a mano.</p><div class="row"><button class="btn pri" data-act="icsdl"'+(p.ejemplo?' disabled':'')+'>Descargar .ics de este proyecto</button><button class="btn ghost" data-act="icsall">Todos mis proyectos</button></div>'+(S.icsMsg?'<p class="muted">'+esc(S.icsMsg)+'</p>':'')+'</div>')+
   (items.length?'<div class="scrollx"><table class="tbl"><thead><tr><th>Acuerdo o hito</th><th>Fecha de término</th><th>Estado</th><th>Calendar</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="muted">Todavía no hay acuerdos. Al editar una tarea, marca «Es un acuerdo», o crea un hito.</p>')+'</div>'+
   '<div class="card form"><h2>Pasar los acuerdos al Semáforo de metas</h2>'+
   '<p class="muted">El Semáforo y la Gantt son páginas separadas y no pueden leerse entre sí. Por eso el paso es manual y toma 20 segundos:</p>'+
   '<ol style="margin:0;padding-left:20px;display:grid;gap:3px" class="muted"><li>Toca «Generar texto» y luego «Copiar».</li><li>Abre el Semáforo de metas → Configuración → Respaldo.</li><li>Pega en «Texto del respaldo» y toca «Importar desde el texto».</li></ol>'+
   '<p class="muted">Se crean los tipos «Acuerdo Gantt» y «Hito Gantt», y los proyectos y responsables que falten. Si cambian fechas o terminas algo, repite los pasos: el Semáforo actualiza esos apuntes. Ojo: lo que cambies a mano en el Semáforo en esos apuntes se reemplaza con lo de la Gantt.</p>'+
-  '<div class="row"><button class="btn" data-act="semgen"'+(p.ejemplo?' disabled':'')+'>Generar texto</button><button class="btn" data-act="semcopy">Copiar</button><button class="btn ghost" data-act="semall">Incluir todos mis proyectos</button></div>'+
+  '<div class="row"><button class="btn" data-act="semgen"'+(p.ejemplo?' disabled':'')+'>Generar texto</button><button class="btn" data-act="semcopy">Copiar</button><button class="btn" data-act="semdl">Descargar texto</button><button class="btn ghost" data-act="semall">Incluir todos mis proyectos</button></div>'+
   (S.semMsg?'<p class="muted">'+esc(S.semMsg)+'</p>':'')+(S.semText?'<pre class="cod" id="sem-pre">'+esc(S.semText)+'</pre>':'')+'</div>';
 }
 function semaforoBackup(pids){
@@ -1222,6 +1237,15 @@ $app.addEventListener('click',async e=>{
     pids.forEach(pid=>{ctx(pid).flat.forEach(i=>{const t=S.tasks[i];if(t&&t.exp&&!flagged(t)){t.exp=false;persist('task',i)}})});
     if(S.cfg.retirados.length){S.cfg.retirados=S.cfg.retirados.filter(x=>!pids.includes(x.p));persist('cfg')}
     render();return}
+  case 'icsdl':case 'icsall':{
+    const p=curProj();const pids=act==='icsall'?Object.keys(S.proj):[p.id];const r=buildICS(pids);
+    if(!r.n){S.icsMsg='No hay acuerdos ni hitos pendientes para enviar.';render();return}
+    const ok=await saveFile(act==='icsall'?'Gantt todos '+iso(todayDn())+'.ics':fname(p,'ics'),new Blob([r.text],{type:'text/calendar'}));
+    S.icsMsg=ok?r.n+' evento(s) en el archivo (revisa Descargas). Ábrelo o impórtalo en Google Calendar.':'No se pudo guardar el archivo.';render();return}
+  case 'semdl':{
+    if(!S.semText){S.semMsg='Primero toca «Generar texto».';render();return}
+    const ok=await saveFile('Texto para Semaforo '+iso(todayDn())+'.txt',new Blob([S.semText],{type:'text/plain'}));
+    S.semMsg=ok?'Texto descargado (Descargas). Ábrelo, copia todo y pégalo en el Semáforo (Configuración → Respaldo).':'No se pudo guardar el archivo.';render();return}
   case 'semcopy':{
     if(!S.semText){S.semMsg='Primero toca «Generar texto».';render();return}
     try{await navigator.clipboard.writeText(S.semText);S.semMsg='Copiado. Ahora pégalo en el Semáforo de metas (Configuración → Respaldo).'}
