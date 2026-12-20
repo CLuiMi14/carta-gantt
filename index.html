@@ -188,6 +188,8 @@ pre.cod{white-space:pre-wrap;word-break:break-all;background:var(--card2);paddin
 <div id="app" aria-live="polite"></div>
 <div id="modal"></div>
 
+<script src="mantenimiento.js"></script>
+<script src="mant-config.js"></script>
 <script>
 (function(){
 'use strict';
@@ -896,6 +898,7 @@ function vAyuda(){
 }
 
 /* --- ajustes --- */
+if(window.CL_MANT)window.CL_MANT.backup=()=>{const b=document.querySelector('[data-act="bkdl"]');if(b)b.click()};
 function vAjustes(){
   const inst=desktop&&desktop.install?(S.installState==='available'?'<button class="btn pri" data-act="install">Instalar como app de escritorio</button>':S.installState==='installed'?'<button class="btn" data-act="openapp">Abrir la app instalada</button>':'<p class="muted">La instalación como app no está disponible en esta vista.</p>'):'<p class="muted">Para instalarla como app de escritorio, ábrela dentro de la app de escritorio de Claude. Instalarla no cambia la sincronización: esa la hace tu cuenta.</p>';
   return '<div class="card form"><h2>Ajustes y respaldo</h2>'+
@@ -906,7 +909,7 @@ function vAjustes(){
   '<label for="b-text">Texto del respaldo (pega aquí para importar)<textarea id="b-text">'+esc(S.backupText)+'</textarea></label>'+
   (S.confirmImport?'<div class="alert amar"><span class="grow">Se agregarán o actualizarán datos con lo pegado. ¿Seguir?</span><button class="btn sm pri" data-act="imp2">Sí, importar</button><button class="btn sm" data-act="imp0">No</button></div>':'<button class="btn" data-act="imp1">Importar desde el texto</button>')+
   (S.backupMsg?'<p class="muted">'+esc(S.backupMsg)+'</p>':'')+'</div>'+
-  '<div class="card form"><h3>App</h3>'+inst+'<p class="muted">'+(S.store==='db'?'Datos guardados en tu cuenta y compartidos entre tus dispositivos.':'Datos solo en este dispositivo (la base de datos no está disponible en esta vista).')+'</p></div>';
+  '<div class="card form"><h3>App</h3>'+inst+'<p class="muted">'+(S.store==='db'?'Datos guardados en tu cuenta y compartidos entre tus dispositivos.':'Datos solo en este dispositivo (la base de datos no está disponible en esta vista).')+'</p></div>'+(S.store==='db'?'':'<div id="clm-host"></div>');
 }
 
 /* ---------- editor de tarea ---------- */
