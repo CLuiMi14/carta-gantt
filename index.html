@@ -188,7 +188,7 @@ pre.cod{white-space:pre-wrap;word-break:break-all;background:var(--card2);paddin
 <div id="app" aria-live="polite"></div>
 <div id="modal"></div>
 
-<script src="mantenimiento.js"></script>
+<script src="guardar.js"></script><script src="mantenimiento.js"></script>
 <script src="mant-config.js"></script>
 <script>
 (function(){
@@ -905,7 +905,7 @@ function vAjustes(){
   '<label class="chkl"><input type="checkbox" id="c-titulo"'+(S.cfg.tituloConTarea?' checked':'')+'> Incluir el nombre del proyecto y de la tarea en el título del evento de Google Calendar</label>'+
   '<p class="muted">Apagado (recomendado): el evento se llama «Acuerdo Gantt» o «Hito Gantt», sin datos sensibles.</p></div>'+
   '<div class="card form"><h3>Respaldo</h3><p class="muted">Último respaldo: '+(S.cfg.lastBackup?fmtL(dn(S.cfg.lastBackup)):'nunca')+'. Cada lunes te lo recordaré.</p>'+
-  '<div class="row"><button class="btn" data-act="bkdl">Descargar respaldo (.json)</button><button class="btn" data-act="bktxt">Generar texto</button><label class="btn" style="cursor:pointer;flex-direction:row">Cargar archivo<input type="file" id="bk-file" accept=".json,application/json" class="sr"></label></div>'+
+  '<div class="row"><button class="btn" data-act="bkdl">Descargar respaldo (.json)</button><button class="btn" data-act="bktxt">Generar texto</button><label class="btn" style="cursor:pointer;flex-direction:row">Cargar archivo<input type="file" id="bk-file" accept=".json,application/json,.txt,text/plain" class="sr"></label></div>'+
   '<label for="b-text">Texto del respaldo (pega aquí para importar)<textarea id="b-text">'+esc(S.backupText)+'</textarea></label>'+
   (S.confirmImport?'<div class="alert amar"><span class="grow">Se agregarán o actualizarán datos con lo pegado. ¿Seguir?</span><button class="btn sm pri" data-act="imp2">Sí, importar</button><button class="btn sm" data-act="imp0">No</button></div>':'<button class="btn" data-act="imp1">Importar desde el texto</button>')+
   (S.backupMsg?'<p class="muted">'+esc(S.backupMsg)+'</p>':'')+'</div>'+
@@ -1101,8 +1101,7 @@ async function saveFile(name,data){
   try{
     if(downloads){await downloads.save({filename:name,data});return true}
     const blob=(data instanceof Blob)?data:new Blob([data],{type:/\.json$/i.test(name)?'application/json':'application/octet-stream'});
-    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();
-    setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},1500);return true;
+    const r=await CLGuardar.guardar(blob,name,{titulo:name});S.lastSave=r;return r!=='cancelado';
   }catch(e){if(!e||e.code!=='declined'){S.flash='No se pudo guardar el archivo ('+(e&&e.code||'error')+').';render()}return false}
 }
 const fname=(p,ext)=>'Gantt '+nz(p.nombre).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+' '+iso(todayDn())+'.'+ext;
@@ -1256,7 +1255,7 @@ $app.addEventListener('click',async e=>{
     try{await navigator.clipboard.writeText(S.semText);S.semMsg='Copiado. Ahora pégalo en el Semáforo de metas (Configuración → Respaldo).'}
     catch(err){const pre=document.getElementById('sem-pre');if(pre){const r=document.createRange();r.selectNodeContents(pre);const s=getSelection();s.removeAllRanges();s.addRange(r)}S.semMsg='Selecciona el texto y cópialo a mano.'}
     render();return}
-  case 'bkdl':{const ok=await saveFile('Respaldo Gantt '+iso(todayDn())+'.json',JSON.stringify(backupObj()));if(ok){S.cfg.lastBackup=iso(todayDn());persist('cfg');S.backupMsg='Respaldo guardado (revisa tu carpeta de Descargas).';render()}return}
+  case 'bkdl':{const ok=await saveFile('Respaldo Gantt '+iso(todayDn())+'.json',JSON.stringify(backupObj()));if(ok){S.cfg.lastBackup=iso(todayDn());persist('cfg');S.backupMsg=CLGuardar.mensaje(S.lastSave);render()}return}
   case 'bktxt':S.backupText=JSON.stringify(backupObj());S.cfg.lastBackup=iso(todayDn());persist('cfg');S.backupMsg='Texto listo. Cópialo y guárdalo en un lugar seguro.';render();return;
   case 'imp1':S.backupText=document.getElementById('b-text').value;if(!S.backupText.trim())S.backupMsg='Pega primero el texto del respaldo.';else S.confirmImport=true;render();return;
   case 'imp0':S.confirmImport=false;render();return;
